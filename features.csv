@@ -1,0 +1,101 @@
+feature,area,priority,original,clone,notes
+Side panel de Chrome con menú de herramientas,extension shell,must,yes,yes,S01; MV3 sidePanel API
+Detectar páginas no soportadas (chrome:// y LinkedIn),extension shell,must,yes,yes,mantener LinkedIn bloqueado
+Element picker con resaltado al pasar el mouse,list extractor,must,yes,yes,S02; Shadow DOM propio; ↑/↓ cambia de nivel; Esc cancela
+Detección inteligente de listas (mínimo 3 ítems similares),list extractor,must,yes,yes,el corazón del producto
+Vista previa de los ítems visibles,list extractor,must,yes,yes,"S03; en el panel, sin abrir otra pestaña"
+Auto-scroll para scroll infinito,list extractor,must,yes,yes,el modo por defecto; e2e: 100/100
+Paginación con clic en Next,list extractor,must,yes,yes,solo por clic; no genera URLs; con y sin recarga; e2e: 45/45 y 40/40
+Botón Load More,list extractor,must,yes,yes,e2e: 40/40
+Filas en streaming y Stop que guarda lo parcial,list extractor,must,yes,partial,Stop implementado; sin prueba e2e
+Perfiles de velocidad (Slow / Normal / Fast) editables,list extractor,should,yes,yes,los tiempos persisten
+Asignar tipo y nombre a las columnas automáticamente,list extractor,must,yes,yes,8 tipos detectados
+Capturar imágenes lazy / background y links absolutos,list extractor,must,yes,yes,
+Page Extractor: URLs desde CSV / tabla / sitemap / recipe,page extractor,must,yes,no,S05
+Page Extractor: campos con element picker y selectores de respaldo,page extractor,must,yes,no,S06
+Automatic Extract (JSON-LD / microdata / OG),page extractor,should,yes,no,se añade solo si hay datos estructurados
+Paso Page Metadata,page extractor,should,yes,no,gratis en el original
+Paso de teléfonos,page extractor,could,yes,no,regex + tel:
+Modo Google Maps,page extractor,could,yes,no,revisar los términos de Google antes de construirlo
+Ajustes de corrida (pestañas en paralelo / delay / timeout / reintentos),page extractor,must,yes,no,reintento con backoff; no reintentar 404
+Errores por URL sin abortar el lote,page extractor,must,yes,no,
+Vista previa de URLs antes de extraer,page extractor,could,yes,no,changelog mar 2026
+Email Extractor con deep scan,email extractor,must,yes,no,profundidad 1-5; links 1-50
+Normalizar correos ofuscados,email extractor,should,yes,no,(at) [at] dot
+Regex propios y filtro de dominio,email extractor,could,yes,no,
+Social Link Extractor (7 plataformas),social extractor,should,yes,no,comparte motor con email
+Patrones sociales propios con regex,social extractor,could,yes,no,
+Image Downloader: escanear página / varias páginas / importar URLs,image downloader,should,yes,partial,"S09; solo la página actual (con auto-scroll); varias páginas e importar URLs = PRO, pendientes"
+Agrupar y filtrar imágenes por tamaño,image downloader,should,yes,partial,agrupa por tamaño real; faltan los filtros
+Nombres de archivo y organización en carpetas,image downloader,should,yes,yes,nombre original → alt → medidas; carpeta sitio-fecha; probado con node --test
+Shopify Extractor (una fila por variante),shopify,should,yes,no,usa /products.json público
+Exportar Shopify CSV de 35 columnas,shopify,should,yes,no,omitir el inventario a propósito
+Sitemap Explorer con árbol tri-estado,sitemap,should,yes,no,tope 50k URLs; .gz e índices
+Page Text Extractor,extension tools,could,yes,no,poco documentado
+Data Table en su propia pestaña con grid virtualizada,data table,must,yes,yes,S17
+Edición de celdas con historial,data table,must,yes,yes,deshacer la última edición
+Renombrar / tipo / reordenar / redimensionar / borrar columnas,data table,must,yes,partial,"10 tipos; sin redimensionar; reordenar por menú, no arrastrando"
+Merge de columnas con separador,data table,should,yes,no,S19
+Ordenar y buscar (la búsqueda filtra lo que se exporta),data table,must,yes,yes,
+Filtros de limpieza en un clic,data table,must,yes,no,quitar vacíos / duplicados / poco densos
+Columnas debug ocultas,data table,could,yes,no,
+Selector de tablas con búsqueda,data table,must,yes,yes,
+Live mode durante la extracción,data table,should,yes,yes,
+Importar CSV como tabla,data table,should,yes,no,
+Tablas de ejemplo para probar gratis,data table,could,yes,yes,buena para onboarding
+Retención de tablas configurable (100 / 500 / 1000),data table,should,yes,partial,IndexedDB; fija en 500; falta el ajuste
+Descarga de imágenes en lote desde columnas,data table,should,yes,no,S18
+Exportar CSV (UTF-8 con BOM),export,must,yes,yes,el BOM importa para que Excel abra bien los acentos; además protege contra inyección de fórmulas
+Exportar Excel (.xlsx) con encabezado estilizado y congelado,export,must,yes,no,
+Exportar JSON,export,must,yes,yes,
+Copiar al portapapeles (TSV),export,must,yes,yes,
+Exportar a Google Sheets,export,should,yes,no,el original copia y abre una hoja nueva
+Guardar como recipe,recipes,must,yes,no,
+Correr recipe (navega a la URL guardada),recipes,must,yes,no,
+Editar el JSON de la recipe con validación,recipes,could,yes,no,
+Exportar / importar recipes (sin sobrescribir),recipes,should,yes,no,sufijo (imported)
+Badge de recipe desactualizada,recipes,could,yes,no,schema versionado
+Licencia / desbloqueo de PRO en la extensión,billing,must,yes,no,
+Sign in al Cloud (email / Google),cloud,must,yes,no,
+Wizard Run in Cloud desde una automatización local,cloud,must,yes,no,S15-S16; sin campo de URL libre
+Navegadores en la nube (cola + workers headless),cloud,must,yes,no,el mayor costo de infraestructura
+11 presets de horario,cloud,must,yes,no,el original no deja elegir hora; puedes mejorar eso
+Pausar / reanudar / editar horario,cloud,must,yes,no,
+Historial de corridas + timeline por URL,cloud,must,yes,no,S22
+Tablas en la nube con export,cloud,must,yes,no,S23
+Ubicación del navegador (país / ciudad) con proxies,cloud,should,yes,no,contratar a un proveedor de proxies; no construir la red
+User agent y viewport,cloud,could,yes,no,
+Clonar cookies de sesión al navegador cloud,cloud,could,yes,no,solo las cuentas propias del usuario; cifrar
+Integración Google Sheets (create / replace / append),integrations,must,yes,no,
+Webhook al terminar cada corrida,integrations,must,yes,no,payload a diseñar; firmar con HMAC
+Créditos: 1 por página con ledger,billing,must,yes,no,
+Planes anuales + top-ups con Stripe,billing,must,yes,no,
+Workspaces múltiples,team,should,yes,no,
+Equipos con 6 asientos e invitaciones,team,should,yes,no,
+Servidor MCP con OAuth y token de acceso,ai,must,yes,no,
+MCP: tools de lectura y consulta de tablas,ai,must,yes,no,query_table con filtros / agregados
+MCP: tools de limpieza (columnas / filas / dedupe),ai,should,yes,no,confirmar antes de borrar
+MCP: correr / editar / detener automatizaciones,ai,should,yes,no,
+MCP: extracciones iniciadas por la IA con estimado,ai,should,yes,no,scrape_pages / extract_contacts
+MCP: discovery de sitemap y analyze_website,ai,could,yes,no,
+MCP: extractores de catálogo Woo / Magento / SFCC,ai,could,yes,no,
+MCP: búsqueda en docs,ai,could,yes,no,
+Resolver captchas / Page Unblocker anti-bot,cloud,could,yes,skip,saltarse protecciones de otros sitios; riesgo legal
+Red de proxies residenciales propia,cloud,could,yes,skip,se contrata; no se construye
+AI Data Labeling,cloud,could,yes,skip,poco documentado; replantearlo en replica-entrepreneur
+Scraping de LinkedIn,targets,could,no,skip,el original también lo bloquea
+Datos solo del comerciante (metafields / costos),shopify,could,no,skip,no son públicos
+Base de usuarios / reseñas / badge Featured,network,could,yes,skip,no se puede clonar
+Licencias de por vida ya vendidas,billing,could,yes,skip,es de ellos
+Marca / textos de docs / video demo,brand,could,yes,skip,solo referencia; replica-brand hace la tuya
+Mostrar u ocultar miniaturas de imágenes,data table,should,yes,yes,visto en el video
+Toggle día / noche en el Data Table,data table,should,yes,yes,visto en el video; el side panel es solo oscuro
+Renombrar y borrar tablas,data table,must,yes,yes,visto en el video
+Ver listas extraídas antes (historial),extension shell,must,yes,yes,botón HISTORY en el header del side panel
+Marca PRO visible en acciones bloqueadas (no ocultarlas),billing,must,yes,no,u5: corona junto a Escanear páginas e Importar URLs
+Ratings como estrellas + número en la tabla,data table,should,yes,no,u3
+Menú Export con descripción por formato y total de filas,export,should,yes,no,u4
+Pantalla de intro la primera vez que se abre una herramienta,extension shell,should,yes,no,u7; usar texto e ilustración propios
+Pedir calificación dentro del panel (cerrable),growth,could,yes,no,u1; sin pedirla antes de un primer éxito
+Tarjeta de novedades / promo cerrable,growth,could,yes,no,u1
+Notificaciones (campana con indicador),extension shell,could,yes,no,u1

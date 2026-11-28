@@ -1,0 +1,4 @@
+/* Punto de entrada: importa esto en tu CSS principal. */
+@import "tailwindcss";
+@import "./tokens.css";
+@import "./theme.css";

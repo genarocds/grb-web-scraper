@@ -1,4 +1,7 @@
 node_modules/
 .output/
 .wxt/
+dist/
 __pycache__/
+# Capturas del producto original: solo referencia local, nunca van al repo.
+screens/
