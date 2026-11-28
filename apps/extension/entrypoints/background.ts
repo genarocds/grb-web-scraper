@@ -1,7 +1,8 @@
 // Service worker: orquesta el selector y las extracciones, escribe en IndexedDB y avisa a la UI.
 // El estado del trabajo vive en storage.session para sobrevivir a reinicios del service worker.
 
-import { pageSupport, type Broadcast, type JobState, type ResumeState, type ToBackground, type ToContent } from '@replica/shared'
+import { collectImages } from '@replica/engine'
+import { pageSupport, type Broadcast, type DownloadState, type JobState, type ResumeState, type ToBackground, type ToContent } from '@replica/shared'
 import { appendRows, createTable, db } from '../lib/db'
 
 const PICKER_FILE = '/content-scripts/picker.js'
@@ -33,6 +34,25 @@ export default defineBackground(() => {
     const { tabId, target, loadMore, speed } = jobConfig
     await inject(tabId)
     await toTab(tabId, { type: 'run', job: { jobId: job.jobId, tableId: job.tableId, tabId, target, loadMore, speed }, resume })
+  }
+
+  // Descargas de imágenes: de a 3, sin diálogo, a una carpeta en Descargas. Siguen aunque se cierre el panel.
+  // shortcut: cuenta como hecha cuando Chrome acepta la descarga, no cuando termina; usar downloads.onChanged si hace falta.
+  let dl: DownloadState = { status: 'idle', total: 0, done: 0, failed: 0 }
+  async function runDownloads(folder: string, items: { url: string; name: string }[]) {
+    dl = { status: 'running', total: items.length, done: 0, failed: 0, folder }
+    broadcast({ type: 'ui:images', state: dl })
+    const queue = [...items]
+    const worker = async () => {
+      for (let it = queue.shift(); it && dl.status === 'running'; it = queue.shift()) {
+        try { await browser.downloads.download({ url: it.url, filename: `${folder}/${it.name}`, conflictAction: 'uniquify', saveAs: false }); dl.done++ }
+        catch { dl.failed++ }
+        broadcast({ type: 'ui:images', state: dl })
+      }
+    }
+    await Promise.all([worker(), worker(), worker()])
+    if (dl.status === 'running') dl = { ...dl, status: 'done' }
+    broadcast({ type: 'ui:images', state: dl })
   }
 
   // Mantiene vivo el service worker mientras el content script corre (el puerto abierto cuenta como actividad).
@@ -121,6 +141,25 @@ export default defineBackground(() => {
         case 'cs:error': {
           if (msg.jobId !== job.jobId) return
           await setJob({ status: 'error', error: msg.error, finishedAt: Date.now() })
+          return
+        }
+        case 'images:scan': {
+          const tab = await browser.tabs.get(msg.tabId)
+          const sup = pageSupport(tab.url)
+          if (!sup.ok) return { ok: false, reason: sup.reason }
+          try {
+            const [res] = await browser.scripting.executeScript({ target: { tabId: msg.tabId }, func: collectImages, args: [msg.autoScroll] })
+            return { ok: true, images: res?.result ?? [], title: tab.title, url: tab.url }
+          } catch { return { ok: false, reason: 'No se pudo leer esta página. Recárgala e intenta otra vez.' } }
+        }
+        case 'images:download': {
+          if (dl.status === 'running') return { ok: false, reason: 'Ya hay una descarga en curso.' }
+          runDownloads(msg.folder, msg.items)
+          return { ok: true }
+        }
+        case 'images:cancel': {
+          if (dl.status === 'running') dl = { ...dl, status: 'cancelled' }
+          broadcast({ type: 'ui:images', state: dl })
           return
         }
         case 'table:open': {

@@ -83,6 +83,9 @@ export type ToBackground =
   | { type: 'job:stop' }
   | { type: 'job:get' }
   | { type: 'table:open'; tableId?: string }
+  | { type: 'images:scan'; tabId: number; autoScroll: boolean }
+  | { type: 'images:download'; folder: string; items: { url: string; name: string }[] }
+  | { type: 'images:cancel' }
   // desde el content script
   | { type: 'cs:picked'; result: PickResult }
   | { type: 'cs:buttonPicked'; selector: string; label: string }
@@ -104,6 +107,9 @@ export type Broadcast =
   | { type: 'ui:picked'; tableId: string; result: PickResult }
   | { type: 'ui:buttonPicked'; selector: string; label: string }
   | { type: 'ui:pickCancelled' }
+  | { type: 'ui:images'; state: DownloadState }
+
+export interface DownloadState { status: 'idle' | 'running' | 'done' | 'cancelled'; total: number; done: number; failed: number; folder?: string }
 
 export const BLOCKED_HOSTS = [/(^|\.)linkedin\.com$/i]
 

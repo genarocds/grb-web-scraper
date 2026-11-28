@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Galería</title>
+<style>.bg{width:150px;height:150px;background-image:url(/pics/fondo.png)} .spacer{height:2500px}</style></head>
+<body><h1>Galería</h1>
+<img src="/pics/xl.png" alt="Paisaje grande" width="400">
+<img srcset="/pics/mediana.png 400w, /pics/grande.png 800w" src="/pics/mediana.png" alt="Producto">
+<img src="/pics/mediana.png" alt="Repetida">
+<img src="/pics/icono.png" alt="icono">
+<div class="bg" aria-label="Fondo decorativo"></div>
+<img data-src="/pics/lazy.png" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Diferida">
+<div class="spacer"></div><div id="more"></div>
+<script>let done=false; addEventListener('scroll',()=>{ if(done||innerHeight+scrollY<document.body.scrollHeight-200) return; done=true;
+ for(const n of ['extra1','extra2','extra3']) document.getElementById('more').insertAdjacentHTML('beforeend',`<img src="/pics/${n}.png" alt="${n}">`) })</script>
+</body></html>

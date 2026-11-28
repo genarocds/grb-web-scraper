@@ -9,7 +9,7 @@ export default defineConfig({
   manifest: {
     name: 'Replica Scraper (provisional)',
     description: 'Convierte listas de cualquier página en una tabla y expórtala.',
-    permissions: ['sidePanel', 'storage', 'scripting', 'tabs', 'unlimitedStorage'],
+    permissions: ['sidePanel', 'storage', 'scripting', 'tabs', 'unlimitedStorage', 'downloads'],
     host_permissions: ['<all_urls>'],
     action: { default_title: 'Abrir el panel' },
     side_panel: { default_path: 'sidepanel.html' },

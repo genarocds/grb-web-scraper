@@ -9,6 +9,7 @@ import { Badge, Banner, Button, EmptyState, IconButton, Segmented, SliderField, 
 import { pageSupport, SPEEDS, type Broadcast, type JobState, type LoadMore, type PickResult, type Speed, type SpeedPreset, type ToBackground } from '@replica/shared'
 import { APP_NAME, APP_TAGLINE } from '../../lib/brand'
 import { db } from '../../lib/db'
+import { ImageTool } from './ImageTool'
 
 const send = <T = unknown,>(m: ToBackground) => browser.runtime.sendMessage(m) as Promise<T>
 
@@ -56,7 +57,7 @@ function useNow(active: boolean) {
 
 // ── App ──────────────────────────────────────────────────
 
-type Screen = 'home' | 'list' | 'history' | 'settings' | { stub: string }
+type Screen = 'home' | 'list' | 'images' | 'history' | 'settings' | { stub: string }
 
 export default function App() {
   const tab = useActiveTab()
@@ -82,6 +83,7 @@ export default function App() {
         <main className="min-h-0 flex-1 overflow-y-auto">
           {screen === 'home' && <Home tabUrl={tab?.url} onOpen={(s) => setScreen(s)} />}
           {screen === 'list' && <ListTool tab={tab} job={job} />}
+          {screen === 'images' && <ImageTool tab={tab} />}
           {screen === 'history' && <HistoryScreen />}
           {screen === 'settings' && <Stub title="Ajustes" body="Retención de tablas, licencia y soporte llegan en el próximo bloque." />}
           {typeof screen === 'object' && <Stub title={screen.stub} body="Esta herramienta llega en un próximo bloque. Por ahora, usa Lista." />}
@@ -96,7 +98,7 @@ export default function App() {
 const TOOLS: { cat: Cat; title: string; body: string; icon: ReactNode; screen: Screen; soon?: boolean }[] = [
   { cat: 'list', title: 'Lista', body: 'Convierte listas, tablas y resultados con varias páginas en filas', icon: <List className="size-5" />, screen: 'list' },
   { cat: 'page', title: 'Páginas', body: 'Saca los mismos campos de muchas URLs', icon: <Columns3 className="size-5" />, screen: { stub: 'Páginas' }, soon: true },
-  { cat: 'image', title: 'Imágenes', body: 'Descarga en lote las imágenes de la página', icon: <Image className="size-5" />, screen: { stub: 'Imágenes' }, soon: true },
+  { cat: 'image', title: 'Imágenes', body: 'Descarga en lote las imágenes de la página', icon: <Image className="size-5" />, screen: 'images' },
   { cat: 'email', title: 'Emails', body: 'Busca correos en uno o varios sitios', icon: <Mail className="size-5" />, screen: { stub: 'Emails' }, soon: true },
   { cat: 'shopify', title: 'Catálogo', body: 'Exporta el catálogo de una tienda', icon: <ShoppingBag className="size-5" />, screen: { stub: 'Catálogo' }, soon: true },
   { cat: 'social', title: 'Redes', body: 'Encuentra los perfiles sociales de cada sitio', icon: <Share2 className="size-5" />, screen: { stub: 'Redes' }, soon: true },
