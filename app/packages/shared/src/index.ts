@@ -60,11 +60,27 @@ export interface JobConfig {
 /** Estado para reanudar una extracción después de que la página navegó (paginación con recarga). */
 export interface ResumeState { columns: Column[]; considered: string[]; page: number }
 
+/** Un dato que se saca de cada página: dónde está (selectores, del más preciso al más flexible) y qué se lee de él. */
+export type FieldAttr = 'text' | 'href' | 'src'
+export interface PageField { key: string; name: string; selectors: string[]; attr: FieldAttr }
+export interface PageOptions {
+  /** pestañas abiertas a la vez */
+  concurrency: number
+  /** espera entre una página y la siguiente de la misma pestaña, en ms */
+  delayMs: number
+  /** espera máxima a que cargue la página, en ms */
+  timeoutMs: number
+  /** espera extra a que aparezcan los campos (páginas que pintan con JS), en ms */
+  settleMs: number
+  /** reintentos por página, con espera creciente; un 404 no se reintenta */
+  retries: number
+}
+
 export type JobStatus = 'idle' | 'picking' | 'preview' | 'running' | 'stopping' | 'done' | 'stopped' | 'error'
 export interface JobState {
   status: JobStatus
-  kind?: 'list' | 'emails'
-  /** emails: cuántos sitios hay en total */
+  kind?: 'list' | 'emails' | 'pages'
+  /** emails y páginas: cuántas URLs hay en total */
   total?: number
   jobId?: string
   tableId?: string
@@ -80,7 +96,7 @@ export interface JobState {
 
 // ── Mensajes ─────────────────────────────────────────────
 export type ToBackground =
-  | { type: 'pick:start'; tabId: number; mode: 'list' | 'button' }
+  | { type: 'pick:start'; tabId: number; mode: 'list' | 'button' | 'field' }
   | { type: 'pick:cancel'; tabId: number }
   | { type: 'job:start'; tabId: number; tableId: string; target: ListTarget; loadMore: LoadMore; speed: Speed }
   | { type: 'job:stop' }
@@ -90,9 +106,11 @@ export type ToBackground =
   | { type: 'images:download'; folder: string; items: { url: string; name: string }[] }
   | { type: 'images:cancel' }
   | { type: 'emails:start'; name: string; urls: string[]; options: { depth: number; maxLinks: number; sameHost: boolean; delayMs: number } }
+  | { type: 'pages:start'; name: string; urls: string[]; fields: PageField[]; options: PageOptions }
   // desde el content script
   | { type: 'cs:picked'; result: PickResult }
   | { type: 'cs:buttonPicked'; selector: string; label: string }
+  | { type: 'cs:fieldPicked'; selectors: string[]; tag: string; sample: string; attr: FieldAttr }
   | { type: 'cs:pickCancelled' }
   | { type: 'cs:rows'; jobId: string; items: Item[]; columns: Column[]; page: number }
   | { type: 'cs:done'; jobId: string; reason: string }
@@ -100,7 +118,7 @@ export type ToBackground =
   | { type: 'cs:navigating'; jobId: string; page: number; state: ResumeState }
 
 export type ToContent =
-  | { type: 'pick'; mode: 'list' | 'button' }
+  | { type: 'pick'; mode: 'list' | 'button' | 'field' }
   | { type: 'pick:cancel' }
   | { type: 'run'; job: JobConfig; resume?: ResumeState }
   | { type: 'stop' }
@@ -110,6 +128,7 @@ export type Broadcast =
   | { type: 'ui:job'; state: JobState }
   | { type: 'ui:picked'; tableId: string; result: PickResult }
   | { type: 'ui:buttonPicked'; selector: string; label: string }
+  | { type: 'ui:fieldPicked'; selectors: string[]; tag: string; sample: string; attr: FieldAttr }
   | { type: 'ui:pickCancelled' }
   | { type: 'ui:images'; state: DownloadState }
 

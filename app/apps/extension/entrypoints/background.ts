@@ -1,8 +1,8 @@
 // Service worker: orquesta el selector y las extracciones, escribe en IndexedDB y avisa a la UI.
 // El estado del trabajo vive en storage.session para sobrevivir a reinicios del service worker.
 
-import { collectImages, crawlEmails } from '@replica/engine'
-import { pageSupport, type Broadcast, type DownloadState, type JobState, type ResumeState, type ToBackground, type ToContent } from '@replica/shared'
+import { collectImages, crawlEmails, readFields } from '@replica/engine'
+import { pageSupport, type Broadcast, type DownloadState, type Item, type JobState, type PageField, type PageOptions, type ResumeState, type ToBackground, type ToContent } from '@replica/shared'
 import { appendRows, createTable, db } from '../lib/db'
 
 const PICKER_FILE = '/content-scripts/picker.js'
@@ -77,6 +77,75 @@ export default defineBackground(() => {
     await setJob({ status: stopped ? 'stopped' : 'done', finishedAt: Date.now(), endReason: `${job.rows} de ${urls.length} sitios · ${found} emails` })
   }
 
+  // Páginas: cada URL se abre en una pestaña en segundo plano, se leen los campos y la pestaña se cierra. N a la vez.
+  // shortcut: las filas se agregan en el orden en que terminan, no en el de entrada; toma el primer elemento que coincide con cada campo.
+  // shortcut: si el service worker se reinicia a media corrida, no se retoma (el estado queda en "running").
+  class PageError extends Error { constructor(m: string, readonly fatal = false) { super(m) } }
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+  const openTabs = new Set<number>()
+
+  function waitLoaded(tabId: number, timeoutMs: number): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const done = (err?: Error) => { clearTimeout(timer); browser.tabs.onUpdated.removeListener(onUpd); err ? reject(err) : resolve() }
+      const onUpd = (id: number, info: { status?: string }) => { if (id === tabId && info.status === 'complete') done() }
+      const timer = setTimeout(() => done(new PageError('La página tardó demasiado en cargar')), timeoutMs)
+      browser.tabs.onUpdated.addListener(onUpd)
+      browser.tabs.get(tabId).then((t) => { if (t.status === 'complete' && t.url && t.url !== 'about:blank') done() }, () => done(new PageError('Se cerró la pestaña', true)))
+    })
+  }
+
+  async function readPage(url: string, fields: PageField[], o: PageOptions, stopped: () => boolean): Promise<{ values: string[]; error?: string }> {
+    const specs = fields.map(({ selectors, attr }) => ({ selectors, attr }))
+    let last = 'No se pudo abrir la página'
+    for (let attempt = 0; attempt <= o.retries; attempt++) {
+      if (attempt) await sleep(1000 * 2 ** (attempt - 1))
+      if (stopped()) return { values: [], error: 'Detenido' }
+      let tabId: number | undefined
+      try {
+        const tab = await browser.tabs.create({ url, active: false })
+        tabId = tab.id!
+        openTabs.add(tabId)
+        await waitLoaded(tabId, o.timeoutMs)
+        const [res] = await browser.scripting.executeScript({ target: { tabId }, func: readFields, args: [specs, o.settleMs] })
+        const r = res?.result
+        if (!r) throw new PageError('No se pudo leer la página')
+        // 4xx no se reintenta (salvo 408 y 429): la página no va a aparecer sola.
+        if (r.status >= 400) throw new PageError(`La página respondió ${r.status}`, r.status < 500 && r.status !== 408 && r.status !== 429)
+        return { values: r.values }
+      } catch (e) {
+        last = e instanceof PageError ? e.message : 'No se pudo abrir la página'
+        if (e instanceof PageError && e.fatal) break
+      } finally {
+        if (tabId !== undefined) { openTabs.delete(tabId); browser.tabs.remove(tabId).catch(() => {}) }
+      }
+    }
+    return { values: [], error: last }
+  }
+
+  async function runPages(tableId: string, urls: string[], fields: PageField[], o: PageOptions) {
+    const stop = () => job.status !== 'running'
+    const queue = [...urls]
+    let ok = 0, failed = 0
+    const worker = async () => {
+      for (let url = queue.shift(); url && !stop(); url = queue.shift()) {
+        const sup = pageSupport(url)
+        const r = sup.ok ? await readPage(url, fields, o, stop) : { values: [] as string[], error: sup.reason }
+        if (stop() && r.error) break // detenido a media página: no se guarda una fila a medias
+        const empty = !r.error && !r.values.some(Boolean)
+        const error = r.error ?? (empty ? 'No se encontró ningún campo' : undefined)
+        if (error) failed++; else ok++
+        const row: Item = { url, status: error ?? 'OK' }
+        fields.forEach((f, i) => { row[f.key] = r.values[i] ?? '' })
+        await appendRows(tableId, [row])
+        await setJob({ rows: job.rows + 1, pages: job.pages + (r.error ? 0 : 1) })
+        await sleep(o.delayMs)
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(o.concurrency, urls.length) }, worker))
+    const stopped = job.status === 'stopping'
+    await setJob({ status: stopped ? 'stopped' : 'done', finishedAt: Date.now(), endReason: `${job.rows} de ${urls.length} páginas · ${ok} con datos · ${failed} con error` })
+  }
+
   // Mantiene vivo el service worker mientras el content script corre (el puerto abierto cuenta como actividad).
   browser.runtime.onConnect.addListener((port) => {
     if (port.name !== 'job-keepalive') return
@@ -144,7 +213,28 @@ export default defineBackground(() => {
           runEmails(table.id, msg.urls, msg.options)
           return { ok: true, tableId: table.id }
         }
+        case 'pages:start': {
+          if (job.status === 'running' || job.status === 'stopping') return { ok: false, reason: 'Ya hay una extracción corriendo.' }
+          const table = await createTable({ name: msg.name, tool: 'page', columns: [
+            { key: 'url', name: 'URL', type: 'link' },
+            ...msg.fields.map((f) => ({ key: f.key, name: f.name, type: f.attr === 'href' ? 'link' as const : f.attr === 'src' ? 'image' as const : 'text' as const })),
+            { key: 'status', name: 'Estado', type: 'text' }] })
+          await setJob({ status: 'running', kind: 'pages', jobId: crypto.randomUUID(), tableId: table.id, tabId: undefined, rows: 0, pages: 0, total: msg.urls.length,
+            startedAt: Date.now(), finishedAt: undefined, error: undefined, endReason: undefined })
+          runPages(table.id, msg.urls, msg.fields, msg.options)
+          return { ok: true, tableId: table.id }
+        }
+        case 'cs:fieldPicked': {
+          const { type: _t, ...rest } = msg
+          broadcast({ type: 'ui:fieldPicked', ...rest })
+          return
+        }
         case 'job:stop': {
+          if (job.kind === 'pages' && job.status === 'running') {
+            await setJob({ status: 'stopping' })
+            openTabs.forEach((id) => browser.tabs.remove(id).catch(() => {}))
+            return
+          }
           if (job.kind === 'emails' && job.status === 'running') { await setJob({ status: 'stopping' }); return }
           if (job.status !== 'running' || !job.tabId) return
           await setJob({ status: 'stopping' })

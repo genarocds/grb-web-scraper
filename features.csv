@@ -11,14 +11,14 @@ Filas en streaming y Stop que guarda lo parcial,list extractor,must,yes,yes,"e2e
 Perfiles de velocidad (Slow / Normal / Fast) editables,list extractor,should,yes,yes,los tiempos persisten
 Asignar tipo y nombre a las columnas automáticamente,list extractor,must,yes,yes,8 tipos detectados
 Capturar imágenes lazy / background y links absolutos,list extractor,must,yes,yes,
-Page Extractor: URLs desde CSV / tabla / sitemap / recipe,page extractor,must,yes,no,S05
-Page Extractor: campos con element picker y selectores de respaldo,page extractor,must,yes,no,S06
+Page Extractor: URLs desde CSV / tabla / sitemap / recipe,page extractor,must,yes,partial,S05; pegar, CSV y tabla; falta sitemap y recipe
+Page Extractor: campos con element picker y selectores de respaldo,page extractor,must,yes,yes,S06; selector con 3 selectores de respaldo (único, camino de 3 niveles, clase); lee texto, link o imagen
 Automatic Extract (JSON-LD / microdata / OG),page extractor,should,yes,no,se añade solo si hay datos estructurados
 Paso Page Metadata,page extractor,should,yes,no,gratis en el original
 Paso de teléfonos,page extractor,could,yes,no,regex + tel:
 Modo Google Maps,page extractor,could,yes,no,revisar los términos de Google antes de construirlo
-Ajustes de corrida (pestañas en paralelo / delay / timeout / reintentos),page extractor,must,yes,no,reintento con backoff; no reintentar 404
-Errores por URL sin abortar el lote,page extractor,must,yes,no,
+Ajustes de corrida (pestañas en paralelo / delay / timeout / reintentos),page extractor,must,yes,yes,pestañas 1-5, espera entre páginas, espera a que aparezcan los datos, tiempo máximo, reintentos 0-3 con backoff 1s/2s/4s; 4xx no se reintenta
+Errores por URL sin abortar el lote,page extractor,must,yes,yes,estado por fila: OK, 404, tardó demasiado, sin campos
 Vista previa de URLs antes de extraer,page extractor,could,yes,no,changelog mar 2026
 Email Extractor con deep scan,email extractor,must,yes,yes,"profundidad 1-5; links 1-50; pegar / CSV / tabla; profundidad, links, mismo sitio, espera; e2e 8/8"
 Normalizar correos ofuscados,email extractor,should,yes,yes,"(at) [at] dot; (at) [at] {at} arroba, (dot) punto, &#64;; node --test"

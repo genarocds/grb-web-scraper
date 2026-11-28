@@ -2,7 +2,7 @@
 // 1) Selector visual de listas y de botones (Siguiente / Ver más), dentro de un Shadow DOM propio.
 // 2) Corre la extracción con el motor y manda las filas al background por lotes.
 
-import { clickableAncestor, listCandidates, preview, toTarget, uniqueSelector, ListRun, type Candidate } from '@replica/engine'
+import { clickableAncestor, fieldSelectors, listCandidates, preview, toTarget, uniqueSelector, ListRun, type Candidate } from '@replica/engine'
 import type { ToBackground, ToContent, PickResult } from '@replica/shared'
 import tokensCss from '../../../../design/tokens-css'
 
@@ -62,7 +62,7 @@ class Picker {
   private lastTarget: Element | null = null
   private raf = 0
 
-  constructor(private mode: 'list' | 'button', private send: Send, private onEnd: () => void) {
+  constructor(private mode: 'list' | 'button' | 'field', private send: Send, private onEnd: () => void) {
     const css = tokensCss.replace(/:root(\[data-theme="dark"\])?/g, ':host')
     const style = document.createElement('style')
     style.textContent = `${css}
@@ -78,6 +78,7 @@ class Picker {
     this.hint.setAttribute('role', 'status')
     this.hint.innerHTML = mode === 'list'
       ? 'Pasa el mouse sobre una lista y haz <b>clic</b> · <kbd>↑</kbd><kbd>↓</kbd> cambia el nivel · <kbd>Esc</kbd> cancela'
+      : mode === 'field' ? 'Haz <b>clic</b> en el dato que quieres sacar de cada página · <kbd>Esc</kbd> cancela'
       : 'Haz <b>clic</b> en el botón que carga más (Siguiente o Ver más) · <kbd>Esc</kbd> cancela'
     this.root.append(style, this.box, this.label, this.hint)
     document.documentElement.appendChild(this.host)
@@ -104,6 +105,8 @@ class Picker {
     if (this.mode === 'list') {
       this.candidates = listCandidates(t)
       this.level = 0
+    } else if (this.mode === 'field') {
+      this.current = t
     } else {
       this.current = clickableAncestor(t)
     }
@@ -160,7 +163,7 @@ class Picker {
     } else {
       if (!this.current) { this.box.style.display = 'none'; this.label.style.display = 'none'; return }
       this.place(this.box, this.current.getBoundingClientRect())
-      this.label.textContent = buttonLabel(this.current) || 'Botón'
+      this.label.textContent = this.mode === 'field' ? `<${this.current.tagName.toLowerCase()}> ${fieldSample(this.current).slice(0, 30)}` : buttonLabel(this.current) || 'Botón'
     }
     const br = this.box.getBoundingClientRect()
     Object.assign(this.label.style, { display: 'block', left: `${Math.max(4, br.left)}px`, top: `${br.top > 30 ? br.top - 26 : br.bottom + 4}px` })
@@ -176,6 +179,11 @@ class Picker {
         url: location.href, title: document.title, favicon: faviconUrl(),
       }
       this.send({ type: 'cs:picked', result })
+    } else if (this.mode === 'field') {
+      if (!this.current) return
+      const el = this.current
+      const tag = el.tagName.toLowerCase()
+      this.send({ type: 'cs:fieldPicked', selectors: fieldSelectors(el), tag, sample: fieldSample(el), attr: tag === 'img' ? 'src' : 'text' })
     } else {
       if (!this.current) return
       this.send({ type: 'cs:buttonPicked', selector: uniqueSelector(this.current), label: buttonLabel(this.current) })
@@ -186,6 +194,12 @@ class Picker {
 
 function buttonLabel(el: Element): string {
   return (el.getAttribute('aria-label') || el.textContent || el.getAttribute('title') || '').replace(/\s+/g, ' ').trim().slice(0, 40)
+}
+
+/** Lo que se vería como valor del campo: la imagen si es una imagen, si no el texto. */
+function fieldSample(el: Element): string {
+  if (el.tagName === 'IMG') return (el as HTMLImageElement).currentSrc || el.getAttribute('src') || ''
+  return (el.textContent ?? '').replace(/\s+/g, ' ').trim()
 }
 
 function faviconUrl(): string | undefined {

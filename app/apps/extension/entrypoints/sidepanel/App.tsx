@@ -11,6 +11,7 @@ import { APP_NAME, APP_TAGLINE } from '../../lib/brand'
 import { db } from '../../lib/db'
 import { ImageTool } from './ImageTool'
 import { EmailTool } from './EmailTool'
+import { PagesTool } from './PagesTool'
 
 const send = <T = unknown,>(m: ToBackground) => browser.runtime.sendMessage(m) as Promise<T>
 
@@ -58,14 +59,14 @@ function useNow(active: boolean) {
 
 // ── App ──────────────────────────────────────────────────
 
-type Screen = 'home' | 'list' | 'images' | 'emails' | 'history' | 'settings' | { stub: string }
+type Screen = 'home' | 'list' | 'pages' | 'images' | 'emails' | 'history' | 'settings' | { stub: string }
 
 export default function App() {
   const tab = useActiveTab()
   const job = useJob()
   const [screen, setScreen] = useState<Screen>('home')
   // Si hay una extracción en curso o una vista previa, el panel abre directamente la herramienta de listas.
-  useEffect(() => { if (['picking', 'preview', 'running', 'stopping'].includes(job.status)) setScreen(job.kind === 'emails' ? 'emails' : 'list') }, [job.status === 'idle'])
+  useEffect(() => { if (['picking', 'preview', 'running', 'stopping'].includes(job.status)) setScreen(job.kind === 'emails' ? 'emails' : job.kind === 'pages' ? 'pages' : 'list') }, [job.status === 'idle'])
 
   return (
     <Tooltip.Provider delayDuration={300}>
@@ -86,6 +87,7 @@ export default function App() {
           {screen === 'list' && <ListTool tab={tab} job={job} />}
           {screen === 'images' && <ImageTool tab={tab} />}
           {screen === 'emails' && <EmailTool job={job} />}
+          {screen === 'pages' && <PagesTool tab={tab} job={job} />}
           {screen === 'history' && <HistoryScreen />}
           {screen === 'settings' && <Stub title="Ajustes" body="Retención de tablas, licencia y soporte llegan en el próximo bloque." />}
           {typeof screen === 'object' && <Stub title={screen.stub} body="Esta herramienta llega en un próximo bloque. Por ahora, usa Lista." />}
@@ -99,7 +101,7 @@ export default function App() {
 
 const TOOLS: { cat: Cat; title: string; body: string; icon: ReactNode; screen: Screen; soon?: boolean }[] = [
   { cat: 'list', title: 'Lista', body: 'Convierte listas, tablas y resultados con varias páginas en filas', icon: <List className="size-5" />, screen: 'list' },
-  { cat: 'page', title: 'Páginas', body: 'Saca los mismos campos de muchas URLs', icon: <Columns3 className="size-5" />, screen: { stub: 'Páginas' }, soon: true },
+  { cat: 'page', title: 'Páginas', body: 'Saca los mismos campos de muchas URLs', icon: <Columns3 className="size-5" />, screen: 'pages' },
   { cat: 'image', title: 'Imágenes', body: 'Descarga en lote las imágenes de la página', icon: <Image className="size-5" />, screen: 'images' },
   { cat: 'email', title: 'Emails', body: 'Busca correos en uno o varios sitios', icon: <Mail className="size-5" />, screen: 'emails' },
   { cat: 'shopify', title: 'Catálogo', body: 'Exporta el catálogo de una tienda', icon: <ShoppingBag className="size-5" />, screen: { stub: 'Catálogo' }, soon: true },
@@ -168,7 +170,7 @@ function ListTool({ tab, job }: { tab: { id: number; url?: string } | null; job:
 
   const reset = () => { setPicked(null); setButton(null); setMode('scroll'); browser.storage.session.remove('lastPick') }
 
-  if (job.kind !== 'emails' && (job.status === 'running' || job.status === 'stopping' || ((job.status === 'done' || job.status === 'stopped' || job.status === 'error') && picked))) {
+  if ((job.kind ?? 'list') === 'list' && (job.status === 'running' || job.status === 'stopping' || ((job.status === 'done' || job.status === 'stopped' || job.status === 'error') && picked))) {
     return <Progress job={job} onNew={() => { reset(); send({ type: 'job:get' }) }} onNewPick={() => { reset(); pick('list') }} />
   }
 
@@ -299,11 +301,11 @@ export function Progress({ job, onNew, onNewPick }: { job: JobState; onNew: () =
   const perMin = elapsed > 3000 ? Math.round((job.rows / elapsed) * 60000) : null
   const title = { running: 'Extrayendo…', stopping: 'Deteniendo…', done: 'Listo', stopped: 'Extracción detenida', error: 'No se pudo terminar' }[job.status as 'running'] ?? ''
   const R = 52, C = 2 * Math.PI * R
-  const unit = job.kind === 'emails' ? 'sitios' : 'filas'
+  const unit = job.kind === 'emails' ? 'sitios' : job.kind === 'pages' ? 'páginas' : 'filas'
   return (
     <div className="flex min-h-full flex-col gap-5 p-4">
       <h1 className="text-center text-lg">{title}</h1>
-      <div className="relative mx-auto size-40" role="status" aria-live="polite" aria-label={`${job.rows} ${unit} ${job.kind === 'emails' ? 'revisados' : 'extraídas'}`}>
+      <div className="relative mx-auto size-40" role="status" aria-live="polite" aria-label={`${job.rows} ${unit} ${job.kind === 'emails' ? 'revisados' : job.kind === 'pages' ? 'leídas' : 'extraídas'}`}>
         <svg viewBox="0 0 120 120" className={running ? 'size-full animate-[spin_2.4s_linear_infinite]' : 'size-full'} aria-hidden>
           <circle cx="60" cy="60" r={R} fill="none" stroke="var(--color-surface-2)" strokeWidth="8" />
           <circle cx="60" cy="60" r={R} fill="none" strokeLinecap="round" strokeWidth="8"
@@ -318,6 +320,7 @@ export function Progress({ job, onNew, onNewPick }: { job: JobState; onNew: () =
       <p className="rounded-md bg-surface px-3 py-2 text-center text-sm text-muted">
         {job.status === 'error' ? job.error : !running ? job.endReason
           : job.kind === 'emails' ? `Sitio ${Math.min(job.rows + 1, job.total ?? 0)} de ${job.total} · ${job.pages} páginas leídas`
+          : job.kind === 'pages' ? `${job.rows} de ${job.total} páginas`
           : job.pages > 1 ? `Página ${job.pages}` : 'Cargando más elementos de la lista'}
       </p>
       <dl className="grid grid-cols-2 gap-2 text-center">

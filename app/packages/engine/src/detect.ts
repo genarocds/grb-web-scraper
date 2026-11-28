@@ -123,6 +123,19 @@ export function uniqueSelector(el: Element): string {
   return parts.join(' > ')
 }
 
+/**
+ * Selectores para volver a encontrar un dato en otras páginas con la misma plantilla, del más preciso al más flexible:
+ * el único de esta página, el camino de hasta 3 niveles con sus clases, y el elemento solo si tiene clase.
+ * Los índices (:nth-of-type) del primero pueden no servir en otra página; por eso hay respaldos.
+ */
+export function fieldSelectors(el: Element): string[] {
+  const part = (e: Element) => e.tagName.toLowerCase() + stableClasses(e).slice(0, 2).map((c) => '.' + cssEscape(c)).join('')
+  const chain: string[] = []
+  for (let e: Element | null = el, i = 0; e && e !== document.body && i < 3; e = e.parentElement, i++) chain.unshift(part(e))
+  const own = part(el)
+  return [...new Set([uniqueSelector(el), chain.join(' '), own.includes('.') ? own : ''].filter(Boolean))]
+}
+
 export function toTarget(c: Candidate): ListTarget {
   return { containerSelector: uniqueSelector(c.container), itemSignature: c.signature, count: c.items.length }
 }
