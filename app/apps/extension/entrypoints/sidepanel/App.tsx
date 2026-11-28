@@ -10,6 +10,7 @@ import { pageSupport, SPEEDS, type Broadcast, type JobState, type LoadMore, type
 import { APP_NAME, APP_TAGLINE } from '../../lib/brand'
 import { db } from '../../lib/db'
 import { ImageTool } from './ImageTool'
+import { EmailTool } from './EmailTool'
 
 const send = <T = unknown,>(m: ToBackground) => browser.runtime.sendMessage(m) as Promise<T>
 
@@ -57,14 +58,14 @@ function useNow(active: boolean) {
 
 // ── App ──────────────────────────────────────────────────
 
-type Screen = 'home' | 'list' | 'images' | 'history' | 'settings' | { stub: string }
+type Screen = 'home' | 'list' | 'images' | 'emails' | 'history' | 'settings' | { stub: string }
 
 export default function App() {
   const tab = useActiveTab()
   const job = useJob()
   const [screen, setScreen] = useState<Screen>('home')
   // Si hay una extracción en curso o una vista previa, el panel abre directamente la herramienta de listas.
-  useEffect(() => { if (['picking', 'preview', 'running', 'stopping'].includes(job.status)) setScreen('list') }, [job.status === 'idle'])
+  useEffect(() => { if (['picking', 'preview', 'running', 'stopping'].includes(job.status)) setScreen(job.kind === 'emails' ? 'emails' : 'list') }, [job.status === 'idle'])
 
   return (
     <Tooltip.Provider delayDuration={300}>
@@ -84,6 +85,7 @@ export default function App() {
           {screen === 'home' && <Home tabUrl={tab?.url} onOpen={(s) => setScreen(s)} />}
           {screen === 'list' && <ListTool tab={tab} job={job} />}
           {screen === 'images' && <ImageTool tab={tab} />}
+          {screen === 'emails' && <EmailTool job={job} />}
           {screen === 'history' && <HistoryScreen />}
           {screen === 'settings' && <Stub title="Ajustes" body="Retención de tablas, licencia y soporte llegan en el próximo bloque." />}
           {typeof screen === 'object' && <Stub title={screen.stub} body="Esta herramienta llega en un próximo bloque. Por ahora, usa Lista." />}
@@ -99,7 +101,7 @@ const TOOLS: { cat: Cat; title: string; body: string; icon: ReactNode; screen: S
   { cat: 'list', title: 'Lista', body: 'Convierte listas, tablas y resultados con varias páginas en filas', icon: <List className="size-5" />, screen: 'list' },
   { cat: 'page', title: 'Páginas', body: 'Saca los mismos campos de muchas URLs', icon: <Columns3 className="size-5" />, screen: { stub: 'Páginas' }, soon: true },
   { cat: 'image', title: 'Imágenes', body: 'Descarga en lote las imágenes de la página', icon: <Image className="size-5" />, screen: 'images' },
-  { cat: 'email', title: 'Emails', body: 'Busca correos en uno o varios sitios', icon: <Mail className="size-5" />, screen: { stub: 'Emails' }, soon: true },
+  { cat: 'email', title: 'Emails', body: 'Busca correos en uno o varios sitios', icon: <Mail className="size-5" />, screen: 'emails' },
   { cat: 'shopify', title: 'Catálogo', body: 'Exporta el catálogo de una tienda', icon: <ShoppingBag className="size-5" />, screen: { stub: 'Catálogo' }, soon: true },
   { cat: 'social', title: 'Redes', body: 'Encuentra los perfiles sociales de cada sitio', icon: <Share2 className="size-5" />, screen: { stub: 'Redes' }, soon: true },
   { cat: 'text', title: 'Texto', body: 'Saca el texto limpio de la página', icon: <FileText className="size-5" />, screen: { stub: 'Texto' }, soon: true },
@@ -166,7 +168,7 @@ function ListTool({ tab, job }: { tab: { id: number; url?: string } | null; job:
 
   const reset = () => { setPicked(null); setButton(null); setMode('scroll'); browser.storage.session.remove('lastPick') }
 
-  if (job.status === 'running' || job.status === 'stopping' || ((job.status === 'done' || job.status === 'stopped' || job.status === 'error') && picked)) {
+  if (job.kind !== 'emails' && (job.status === 'running' || job.status === 'stopping' || ((job.status === 'done' || job.status === 'stopped' || job.status === 'error') && picked))) {
     return <Progress job={job} onNew={() => { reset(); send({ type: 'job:get' }) }} onNewPick={() => { reset(); pick('list') }} />
   }
 
@@ -290,17 +292,18 @@ function fmtTime(ms: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-function Progress({ job, onNew, onNewPick }: { job: JobState; onNew: () => void; onNewPick: () => void }) {
+export function Progress({ job, onNew, onNewPick }: { job: JobState; onNew: () => void; onNewPick?: () => void }) {
   const running = job.status === 'running' || job.status === 'stopping'
   const now = useNow(running)
   const elapsed = (job.finishedAt ?? now) - (job.startedAt ?? now)
   const perMin = elapsed > 3000 ? Math.round((job.rows / elapsed) * 60000) : null
   const title = { running: 'Extrayendo…', stopping: 'Deteniendo…', done: 'Listo', stopped: 'Extracción detenida', error: 'No se pudo terminar' }[job.status as 'running'] ?? ''
   const R = 52, C = 2 * Math.PI * R
+  const unit = job.kind === 'emails' ? 'sitios' : 'filas'
   return (
     <div className="flex min-h-full flex-col gap-5 p-4">
       <h1 className="text-center text-lg">{title}</h1>
-      <div className="relative mx-auto size-40" role="status" aria-live="polite" aria-label={`${job.rows} filas extraídas`}>
+      <div className="relative mx-auto size-40" role="status" aria-live="polite" aria-label={`${job.rows} ${unit} ${job.kind === 'emails' ? 'revisados' : 'extraídas'}`}>
         <svg viewBox="0 0 120 120" className={running ? 'size-full animate-[spin_2.4s_linear_infinite]' : 'size-full'} aria-hidden>
           <circle cx="60" cy="60" r={R} fill="none" stroke="var(--color-surface-2)" strokeWidth="8" />
           <circle cx="60" cy="60" r={R} fill="none" strokeLinecap="round" strokeWidth="8"
@@ -309,11 +312,13 @@ function Progress({ job, onNew, onNewPick }: { job: JobState; onNew: () => void;
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-xl tabular-nums">{job.rows.toLocaleString('es-PR')}</span>
-          <span className="text-xs text-muted">filas</span>
+          <span className="text-xs text-muted">{unit}</span>
         </div>
       </div>
       <p className="rounded-md bg-surface px-3 py-2 text-center text-sm text-muted">
-        {job.status === 'error' ? job.error : running ? (job.pages > 1 ? `Página ${job.pages}` : 'Cargando más elementos de la lista') : job.endReason}
+        {job.status === 'error' ? job.error : !running ? job.endReason
+          : job.kind === 'emails' ? `Sitio ${Math.min(job.rows + 1, job.total ?? 0)} de ${job.total} · ${job.pages} páginas leídas`
+          : job.pages > 1 ? `Página ${job.pages}` : 'Cargando más elementos de la lista'}
       </p>
       <dl className="grid grid-cols-2 gap-2 text-center">
         <div className="rounded-md bg-surface p-2"><dt className="text-xs text-muted">Tiempo</dt><dd className="text-md tabular-nums">{fmtTime(elapsed)}</dd></div>
@@ -326,7 +331,7 @@ function Progress({ job, onNew, onNewPick }: { job: JobState; onNew: () => void;
         ) : (
           <div className="flex gap-2">
             <Button block variant="secondary" onClick={onNew}>Nueva extracción</Button>
-            <Button block variant="secondary" icon={<MousePointerClick className="size-4" />} onClick={onNewPick}>Otra lista</Button>
+            {onNewPick && <Button block variant="secondary" icon={<MousePointerClick className="size-4" />} onClick={onNewPick}>Otra lista</Button>}
           </div>
         )}
       </div>

@@ -20,8 +20,8 @@ Modo Google Maps,page extractor,could,yes,no,revisar los términos de Google ant
 Ajustes de corrida (pestañas en paralelo / delay / timeout / reintentos),page extractor,must,yes,no,reintento con backoff; no reintentar 404
 Errores por URL sin abortar el lote,page extractor,must,yes,no,
 Vista previa de URLs antes de extraer,page extractor,could,yes,no,changelog mar 2026
-Email Extractor con deep scan,email extractor,must,yes,no,profundidad 1-5; links 1-50
-Normalizar correos ofuscados,email extractor,should,yes,no,(at) [at] dot
+Email Extractor con deep scan,email extractor,must,yes,yes,"profundidad 1-5; links 1-50; pegar / CSV / tabla; profundidad, links, mismo sitio, espera; e2e 8/8"
+Normalizar correos ofuscados,email extractor,should,yes,yes,"(at) [at] dot; (at) [at] {at} arroba, (dot) punto, &#64;; node --test"
 Regex propios y filtro de dominio,email extractor,could,yes,no,
 Social Link Extractor (7 plataformas),social extractor,should,yes,no,comparte motor con email
 Patrones sociales propios con regex,social extractor,could,yes,no,

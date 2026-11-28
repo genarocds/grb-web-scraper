@@ -10,6 +10,7 @@ Capturas para replica-diff: `replica/clone-screens/`.
 | S02 Picker | 2026-11-27 | done | probar en sitios reales (solo se probó en páginas de prueba) | bloquear los clics del sitio sin romper el selector |
 | S03 Lista: config | 2026-11-27 | done | — | — |
 | S04 Progreso | 2026-11-28 | done | — | — |
+| S07 Emails | 2026-11-28 | partial | páginas que pintan los correos con JavaScript (hoy se lee el HTML con fetch); regex propios y filtro de dominio; complemento de redes; pantalla de intro | nada: pasó todo en el primer intento |
 | S09 Imágenes | 2026-11-27 | partial | filtros; varias páginas e importar URLs (PRO) | una pestaña en segundo plano no dispara eventos de scroll: el auto-scroll necesita la página visible (en uso real lo está) |
 | S17 Data Table | 2026-11-27 | partial | redimensionar columnas, merge, filtros de limpieza, importar CSV, descargar imágenes | — |
 
@@ -19,5 +20,6 @@ Capturas para replica-diff: `replica/clone-screens/`.
 - **Columnas en tabla:** las columnas se guardan dentro del registro de la tabla y no en una tabla aparte como dice `architecture.md`. Es lo mismo con menos código. `shortcut: todas las filas se cargan en memoria en el Data Table; pasar a paginado de Dexie si una tabla supera ~100k filas.`
 - **Sala limpia (2026-11-27):** el usuario adjuntó los archivos empaquetados de la extensión original (bundles JS, manifest, HTML). No se usaron ni se copiaron al proyecto, y no se va a construir nada a partir de ellos. Todo el código de este repo se escribió antes, desde documentación pública y capturas.
 - Resultado e2e imágenes (2026-11-27): 5/5 sin scroll · 8/8 con auto-scroll · 8/8 descargas completas · ícono de 16px excluido · repetidas unidas · 0 errores de JS. `shortcut: "descargada" = Chrome aceptó la descarga, no que terminó; si hace falta exactitud, escuchar downloads.onChanged.`
+- Resultado e2e emails (2026-11-28): orden de entrada, correo en texto + ofuscado en la página de contacto, mailto con parámetros, sin el dominio externo ni falsos positivos tipo logo@2x.png, 404 como error sin detener el lote, repetidas unidas · 0 errores de JS.
 - Resultado e2e (2026-11-28): Excel con filas, encabezado en negrita, fila congelada y filtro (verificado con openpyxl) · Detener conserva lo parcial y no sigue.
 - Resultado e2e (2026-11-27): scroll 100/100 · paginación con recarga 45/45 · paginación sin recarga 40/40 · ver más 40/40 · CSV con BOM · 0 errores de JS.

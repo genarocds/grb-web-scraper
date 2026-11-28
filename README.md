@@ -24,9 +24,10 @@ Abre `chrome://extensions`, activa el modo desarrollador, usa **Cargar descompri
 ## Pruebas
 ```bash
 cd app/apps/extension
-node --test lib/imageNames.test.ts   # unitarias
+node --test lib/*.test.ts ../../packages/engine/src/*.test.ts   # unitarias
 python3 test/e2e.py                  # listas: scroll, paginación con y sin recarga, "ver más"
 python3 test/e2e_images.py           # imágenes: escaneo, auto-scroll, descargas
+python3 test/e2e_emails.py           # emails: pegar sitios, escaneo profundo, ofuscados, errores
 ```
 Las pruebas e2e necesitan Python con Playwright y Chrome for Testing en `/usr/bin/google-chrome`.
 

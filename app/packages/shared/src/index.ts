@@ -63,6 +63,9 @@ export interface ResumeState { columns: Column[]; considered: string[]; page: nu
 export type JobStatus = 'idle' | 'picking' | 'preview' | 'running' | 'stopping' | 'done' | 'stopped' | 'error'
 export interface JobState {
   status: JobStatus
+  kind?: 'list' | 'emails'
+  /** emails: cuántos sitios hay en total */
+  total?: number
   jobId?: string
   tableId?: string
   tabId?: number
@@ -86,6 +89,7 @@ export type ToBackground =
   | { type: 'images:scan'; tabId: number; autoScroll: boolean }
   | { type: 'images:download'; folder: string; items: { url: string; name: string }[] }
   | { type: 'images:cancel' }
+  | { type: 'emails:start'; name: string; urls: string[]; options: { depth: number; maxLinks: number; sameHost: boolean; delayMs: number } }
   // desde el content script
   | { type: 'cs:picked'; result: PickResult }
   | { type: 'cs:buttonPicked'; selector: string; label: string }

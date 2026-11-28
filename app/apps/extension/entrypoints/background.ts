@@ -1,7 +1,7 @@
 // Service worker: orquesta el selector y las extracciones, escribe en IndexedDB y avisa a la UI.
 // El estado del trabajo vive en storage.session para sobrevivir a reinicios del service worker.
 
-import { collectImages } from '@replica/engine'
+import { collectImages, crawlEmails } from '@replica/engine'
 import { pageSupport, type Broadcast, type DownloadState, type JobState, type ResumeState, type ToBackground, type ToContent } from '@replica/shared'
 import { appendRows, createTable, db } from '../lib/db'
 
@@ -55,6 +55,28 @@ export default defineBackground(() => {
     broadcast({ type: 'ui:images', state: dl })
   }
 
+  // Emails: los sitios van uno por uno y en orden (una fila por sitio, como los pegó el usuario).
+  // shortcut: lee el HTML con fetch, sin ejecutar JavaScript; los sitios que pintan los correos con JS no salen. Mejora: pestañas en segundo plano.
+  async function fetchPage(url: string) {
+    const res = await fetch(url, { redirect: 'follow', credentials: 'omit', signal: AbortSignal.timeout(15000) })
+    const type = res.headers.get('content-type') ?? ''
+    return { ok: res.ok && /html|text\/plain/i.test(type), status: res.ok && !/html|text/i.test(type) ? 415 : res.status, text: res.ok ? await res.text() : '' }
+  }
+  async function runEmails(tableId: string, urls: string[], options: Parameters<typeof crawlEmails>[1]) {
+    let found = 0
+    const stop = () => job.status !== 'running'
+    for (const url of urls) {
+      if (stop()) break
+      const sup = pageSupport(url)
+      const r = sup.ok ? await crawlEmails(url, options, fetchPage, stop) : { emails: [], pages: 0, error: sup.reason }
+      found += r.emails.length
+      await appendRows(tableId, [{ url, emails: r.emails.join(', '), count: String(r.emails.length), status: r.error ?? `OK · ${r.pages} páginas` }])
+      await setJob({ rows: job.rows + 1, pages: job.pages + r.pages })
+    }
+    const stopped = job.status === 'stopping'
+    await setJob({ status: stopped ? 'stopped' : 'done', finishedAt: Date.now(), endReason: `${job.rows} de ${urls.length} sitios · ${found} emails` })
+  }
+
   // Mantiene vivo el service worker mientras el content script corre (el puerto abierto cuenta como actividad).
   browser.runtime.onConnect.addListener((port) => {
     if (port.name !== 'job-keepalive') return
@@ -106,13 +128,24 @@ export default defineBackground(() => {
           jobConfig = msg
           const jobId = crypto.randomUUID()
           await browser.storage.session.set({ jobConfig })
-          await setJob({ status: 'running', jobId, tableId: msg.tableId, tabId: msg.tabId, pages: 1, startedAt: Date.now(), finishedAt: undefined, error: undefined, endReason: undefined })
+          await setJob({ status: 'running', kind: 'list', total: undefined, jobId, tableId: msg.tableId, tabId: msg.tabId, pages: 1, startedAt: Date.now(), finishedAt: undefined, error: undefined, endReason: undefined })
           try { await startRun() } catch (e) {
             await setJob({ status: 'error', error: 'No se pudo iniciar en esta página. Recárgala e intenta otra vez.', finishedAt: Date.now() })
           }
           return { ok: true }
         }
+        case 'emails:start': {
+          if (job.status === 'running' || job.status === 'stopping') return { ok: false, reason: 'Ya hay una extracción corriendo.' }
+          const table = await createTable({ name: msg.name, tool: 'email', columns: [
+            { key: 'url', name: 'URL', type: 'link' }, { key: 'emails', name: 'Emails', type: 'email' },
+            { key: 'count', name: 'Cantidad', type: 'number' }, { key: 'status', name: 'Estado', type: 'text' }] })
+          await setJob({ status: 'running', kind: 'emails', jobId: crypto.randomUUID(), tableId: table.id, tabId: undefined, rows: 0, pages: 0, total: msg.urls.length,
+            startedAt: Date.now(), finishedAt: undefined, error: undefined, endReason: undefined })
+          runEmails(table.id, msg.urls, msg.options)
+          return { ok: true, tableId: table.id }
+        }
         case 'job:stop': {
+          if (job.kind === 'emails' && job.status === 'running') { await setJob({ status: 'stopping' }); return }
           if (job.status !== 'running' || !job.tabId) return
           await setJob({ status: 'stopping' })
           await toTab(job.tabId, { type: 'stop' }).catch(async () => { await setJob({ status: 'stopped', endReason: 'Detenido', finishedAt: Date.now() }) })
