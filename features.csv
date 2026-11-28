@@ -7,7 +7,7 @@ Vista previa de los ítems visibles,list extractor,must,yes,yes,"S03; en el pane
 Auto-scroll para scroll infinito,list extractor,must,yes,yes,el modo por defecto; e2e: 100/100
 Paginación con clic en Next,list extractor,must,yes,yes,solo por clic; no genera URLs; con y sin recarga; e2e: 45/45 y 40/40
 Botón Load More,list extractor,must,yes,yes,e2e: 40/40
-Filas en streaming y Stop que guarda lo parcial,list extractor,must,yes,partial,Stop implementado; sin prueba e2e
+Filas en streaming y Stop que guarda lo parcial,list extractor,must,yes,yes,"e2e: detiene, conserva lo parcial y no sigue"
 Perfiles de velocidad (Slow / Normal / Fast) editables,list extractor,should,yes,yes,los tiempos persisten
 Asignar tipo y nombre a las columnas automáticamente,list extractor,must,yes,yes,8 tipos detectados
 Capturar imágenes lazy / background y links absolutos,list extractor,must,yes,yes,
@@ -46,7 +46,7 @@ Tablas de ejemplo para probar gratis,data table,could,yes,yes,buena para onboard
 Retención de tablas configurable (100 / 500 / 1000),data table,should,yes,partial,IndexedDB; fija en 500; falta el ajuste
 Descarga de imágenes en lote desde columnas,data table,should,yes,no,S18
 Exportar CSV (UTF-8 con BOM),export,must,yes,yes,el BOM importa para que Excel abra bien los acentos; además protege contra inyección de fórmulas
-Exportar Excel (.xlsx) con encabezado estilizado y congelado,export,must,yes,no,
+Exportar Excel (.xlsx) con encabezado estilizado y congelado,export,must,yes,yes,exceljs cargado solo al exportar; e2e con openpyxl
 Exportar JSON,export,must,yes,yes,
 Copiar al portapapeles (TSV),export,must,yes,yes,
 Exportar a Google Sheets,export,should,yes,no,el original copia y abre una hoja nueva

@@ -3,6 +3,7 @@ Uso: python3 test/e2e.py  (desde apps/extension, después de `npx wxt build`)
 Escenarios: scroll infinito, paginación con recarga, paginación sin recarga (SPA) y "ver más".
 Guarda capturas para replica-diff en replica/clone-screens/."""
 import csv, io, os, shutil, subprocess, sys, tempfile, time, pathlib
+import openpyxl
 from playwright.sync_api import sync_playwright, expect
 
 HERE = pathlib.Path(__file__).parent
@@ -23,7 +24,7 @@ SCENARIOS = [
     ('ver más', '/loadmore.html', 'li.story >> nth=1', 'Ver más', 'button.load-more', 40),
 ]
 
-results, errors = [], []
+results, errors, extra = [], [], []
 user_dir = tempfile.mkdtemp()
 try:
     with sync_playwright() as p:
@@ -102,8 +103,40 @@ try:
             parsed = list(csv.reader(io.StringIO(text.lstrip('﻿'))))
             header, body = parsed[0], parsed[1:]
             ok = rows == expected and len(body) == expected and data.startswith(b'\xef\xbb\xbf')
+            if i == 0:
+                dt.get_by_role('button', name='Exportar').click()
+                with dt.expect_download() as dlx:
+                    dt.get_by_role('menuitem', name='Excel (.xlsx)').click()
+                xp = pathlib.Path(tempfile.mkdtemp()) / 'x.xlsx'; dlx.value.save_as(xp)  # Playwright guarda sin extensión
+                ws = openpyxl.load_workbook(xp).active
+                xl_ok = (ws.max_row == expected + 1 and [c.value for c in ws[1]] == header and ws.freeze_panes == 'A2'
+                         and ws.auto_filter.ref is not None and ws['A1'].font.bold and dlx.value.suggested_filename.endswith('.xlsx'))
+                extra.append(('Excel: filas, encabezado en negrita, fila congelada y filtro', True, bool(xl_ok)))
             results.append((name, expected, rows, len(body), header[:5], end, ok))
             for pg in (dt, panel, page): pg.close()
+        # Detener a mitad: conserva lo extraído
+        page = ctx.new_page(); page.goto(BASE + '/infinite.html')
+        panel = ctx.new_page(); panel.set_viewport_size({'width': 400, 'height': 820})
+        panel.on('pageerror', lambda e: errors.append(f'[detener] panel: {e}'))
+        panel.goto(f'{ext}/sidepanel.html')
+        tab_id = panel.evaluate('(u) => chrome.tabs.query({url: u}).then(t => t[0].id)', BASE + '/infinite.html')
+        panel.goto(f'{ext}/sidepanel.html?tab={tab_id}')
+        panel.get_by_role('button', name='Lista', exact=False).first.click()
+        if panel.get_by_role('button', name='Nueva extracción').is_visible(): panel.get_by_role('button', name='Nueva extracción').click()
+        panel.get_by_role('button', name='Seleccionar lista').click()
+        page.bring_to_front(); el = page.locator('article.card >> nth=2'); el.hover(); page.mouse.move(5, 5); el.hover(); el.click()
+        expect(panel.get_by_text('Lista elegida')).to_be_visible(timeout=10000)
+        panel.get_by_role('radio', name='Lenta').click()
+        panel.get_by_role('button', name='Empezar extracción').click()
+        page.bring_to_front()
+        status = panel.get_by_role('status').first
+        expect(status).to_have_attribute('aria-label', __import__('re').compile(r'^(2\d|[3-9]\d) filas'), timeout=30000)
+        panel.get_by_role('button', name='Detener').click()
+        expect(panel.get_by_role('heading', name='Extracción detenida')).to_be_visible(timeout=20000)
+        stopped = int(status.get_attribute('aria-label').split()[0])
+        page.wait_for_timeout(3000)  # si siguiera corriendo, el conteo subiría
+        after = int(status.get_attribute('aria-label').split()[0])
+        extra.append(('Detener conserva lo parcial y no sigue', True, 20 <= stopped < 100 and after == stopped))
         ctx.close()
 finally:
     server.terminate()
@@ -111,5 +144,6 @@ finally:
 
 for name, exp, rows, csvrows, header, end, ok in results:
     print(f"{'OK ' if ok else 'MAL'} {name:24} esperado {exp:3} · panel {rows:3} · CSV {csvrows:3} · fin: {end} · columnas: {header}")
+for name, exp, got in extra: print(f"{'OK ' if exp == got else 'MAL'} {name}")
 print('errores JS:', errors or 'ninguno')
-sys.exit(0 if results and all(r[-1] for r in results) and len(results) == len(SCENARIOS) and not errors else 1)
+sys.exit(0 if results and all(r[-1] for r in results) and len(results) == len(SCENARIOS) and len(extra) == 2 and all(e == g for _, e, g in extra) and not errors else 1)

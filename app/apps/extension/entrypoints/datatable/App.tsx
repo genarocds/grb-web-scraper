@@ -13,7 +13,7 @@ import {
   createSampleTable, db, deleteColumn, deleteTable, editCell, getRows, moveColumn, renameTable, undoLastEdit, updateColumn,
   type ColumnRec, type RowRec, type TableRec,
 } from '../../lib/db'
-import { download, fileName, toCSV, toJSON, toTSV } from '../../lib/export'
+import { download, fileName, toCSV, toJSON, toTSV, toXLSX } from '../../lib/export'
 
 const store = {
   get: (k: string) => { try { return localStorage.getItem(k) } catch { return null } },
@@ -121,9 +121,10 @@ function TableView({ table, tables, onSelect, theme, onTheme, notify }: {
     return out
   }, [rows, q, sort, cols.map((c) => c.key).join()])
 
-  const exportAs = async (kind: 'csv' | 'json' | 'copy') => {
+  const exportAs = async (kind: 'csv' | 'xlsx' | 'json' | 'copy') => {
     const data = view.map((r) => r.data)
     if (kind === 'csv') download(toCSV(cols, data), fileName(table.name, 'csv'), 'text/csv;charset=utf-8')
+    if (kind === 'xlsx') download(await toXLSX(cols, data, table.name), fileName(table.name, 'xlsx'), '')
     if (kind === 'json') download(toJSON(cols, data), fileName(table.name, 'json'), 'application/json')
     if (kind === 'copy') await navigator.clipboard.writeText(toTSV(cols, data))
     notify(kind === 'copy' ? `Copiadas ${data.length.toLocaleString('es-PR')} filas` : `Descargado — ${data.length.toLocaleString('es-PR')} filas`)
@@ -168,7 +169,7 @@ function TableView({ table, tables, onSelect, theme, onTheme, notify }: {
           <Menu label="Exportar" trigger={<Button size="sm" icon={<ArrowDownToLine className="size-3.5" />}>Exportar</Button>} items={[
             { label: 'CSV', icon: <FileSpreadsheet className="size-4" />, hint: `${view.length.toLocaleString('es-PR')} filas`, onSelect: () => exportAs('csv') },
             { label: 'JSON', icon: <FileJson className="size-4" />, onSelect: () => exportAs('json') },
-            { label: 'Excel (.xlsx)', icon: <FileSpreadsheet className="size-4" />, disabled: true, hint: 'pronto' },
+            { label: 'Excel (.xlsx)', icon: <FileSpreadsheet className="size-4" />, onSelect: () => exportAs('xlsx') },
             'separator',
             { label: 'Copiar al portapapeles', icon: <Copy className="size-4" />, onSelect: () => exportAs('copy') },
           ]} />
