@@ -1,0 +1,6 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Noticias</title><script src="/_shared.js"></script></head>
+<body><section><ul class="feed"></ul><button class="load-more">Ver más noticias</button></section>
+<script>let n=0; const MAX=40; const ul=document.querySelector('.feed');
+function more(){ for(let k=0;k<10&&n<MAX;k++){ n++; ul.insertAdjacentHTML('beforeend', `<li class="story"><h2 class="headline">Noticia ${n}: algo pasó hoy</h2><p class="summary">Resumen corto de la noticia ${n}.</p><a href="/n/${n}">Leer</a></li>`) } if(n>=MAX) document.querySelector('.load-more').remove() }
+more(); document.querySelector('.load-more').onclick=()=>setTimeout(more,300);
+</script></body></html>

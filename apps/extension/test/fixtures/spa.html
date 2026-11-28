@@ -1,0 +1,7 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Tabla con páginas (SPA)</title><script src="/_shared.js"></script></head>
+<body><table><thead><tr><th>Nombre</th><th>Precio</th><th>Rating</th></tr></thead><tbody id="tb"></tbody></table>
+<button id="next" class="btn-next">Siguiente ›</button>
+<script>let page=1; const PAGES=4;
+function render(){ const tb=document.getElementById('tb'); setTimeout(()=>{ tb.innerHTML=''; for(let i=(page-1)*10+1;i<=page*10;i++){ const p=product(i); tb.insertAdjacentHTML('beforeend', `<tr><td><a href="${p.href}">${p.title}</a></td><td>${p.price}</td><td>${p.rating}</td></tr>`) } document.getElementById('next').disabled = page>=PAGES }, 300) }
+document.getElementById('next').onclick=()=>{ if(page<PAGES){ page++; render() } }; render();
+</script></body></html>

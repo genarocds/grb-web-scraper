@@ -1,0 +1,9 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "../../../../design/tokens.css";
+@import "../../../../design/theme.css";
+@source "../entrypoints";
+@source "../lib";
+@source "../../../packages/ui/src";
+
+html, body, #root { height: 100%; }

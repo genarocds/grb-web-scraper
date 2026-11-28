@@ -1,0 +1,11 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Tienda infinita</title><script src="/_shared.js"></script>
+<style>body{font-family:sans-serif} .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px} .card{border:1px solid #ddd;padding:8px;height:220px}</style></head>
+<body><h1>Resultados</h1><div id="results" class="grid"></div><p id="loading">Cargando…</p>
+<script>
+let n = 0; const MAX = 100;
+function more(){ const g=document.getElementById('results'); for(let k=0;k<20&&n<MAX;k++){ n++; g.insertAdjacentHTML('beforeend', card(product(n))) }
+  document.querySelectorAll('img[data-src]').forEach(i=>{ if(!i.dataset.done){ i.src=i.dataset.src; i.dataset.done=1 } });
+  if(n>=MAX) document.getElementById('loading').textContent='No hay más resultados'; }
+more();
+let busy=false; addEventListener('scroll',()=>{ if(busy||n>=MAX) return; if(innerHeight+scrollY>=document.body.scrollHeight-300){ busy=true; setTimeout(()=>{more();busy=false},400) } });
+</script></body></html>
